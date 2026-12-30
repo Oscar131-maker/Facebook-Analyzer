@@ -1,0 +1,10 @@
+Filter PostModal tabs by post type
+
+Only show tabs the post type can use: Slides only for albums (Sidecar);
+Clips, Audio and Transcripcion only for videos. Images/text posts keep
+Media, Caption, Comentarios, Metricas and Notas. activeTab falls back to
+Media if the current tab no longer applies.
+
+Generated with [Devin](https://devin.ai)
+
+Co-Authored-By: Devin <158243242+devin-ai-integration[bot]@users.noreply.github.com>

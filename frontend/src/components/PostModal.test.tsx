@@ -184,13 +184,41 @@ describe('PostModal', () => {
     await waitFor(() => expect(api.addNote).toHaveBeenCalledWith('p1', 'general', 'nueva nota'))
   })
 
-  it('hides the Clips tab for non-video posts', async () => {
+  it('hides video-only and album-only tabs for image posts', async () => {
     vi.mocked(api.postDetail).mockResolvedValue({
       ...DETAIL, type: 'Image', product_type: null, clips: [],
     })
     render(<PostModal postId="p1" onClose={vi.fn()} />)
     await screen.findByText('@natgeo')
-    expect(screen.queryByRole('button', { name: /clips/i })).toBeNull()
+    for (const t of [/clips/i, /^audio$/i, /transcripción/i, /slides/i]) {
+      expect(screen.queryByRole('button', { name: t })).toBeNull()
+    }
+    // universal tabs stay
+    for (const t of [/^media$/i, /^caption$/i, /comentarios/i, /métricas/i, /notas/i]) {
+      expect(screen.getByRole('button', { name: t })).toBeTruthy()
+    }
+  })
+
+  it('shows Slides but hides video tabs for album posts', async () => {
+    vi.mocked(api.postDetail).mockResolvedValue({
+      ...DETAIL,
+      type: 'Sidecar',
+      product_type: null,
+      clips: [],
+      audio_url: null,
+      transcript: null,
+      media: { image: null },
+      slides: [
+        { id: 1, post_id: 'p1', n: 1, image_path: null, image_url: '/media/p1/1.jpg', ocr_text: null, ocr_status: 'pending', annotation_url: null },
+        { id: 2, post_id: 'p1', n: 2, image_path: null, image_url: '/media/p1/2.jpg', ocr_text: null, ocr_status: 'pending', annotation_url: null },
+      ],
+    })
+    render(<PostModal postId="p1" onClose={vi.fn()} />)
+    await screen.findByText('@natgeo')
+    expect(screen.getByRole('button', { name: /slides \(2\)/i })).toBeTruthy()
+    for (const t of [/clips/i, /^audio$/i, /transcripción/i]) {
+      expect(screen.queryByRole('button', { name: t })).toBeNull()
+    }
   })
 
   it('deletes a manual post only after confirming', async () => {

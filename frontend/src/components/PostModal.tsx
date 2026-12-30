@@ -197,6 +197,16 @@ export default function PostModal({
   const assignedIds = (post.categories ?? []).map((c) => c.id)
   const currentSlide = slides[Math.min(slideIdx, Math.max(slides.length - 1, 0))]
 
+  // Context-aware tabs: processing tabs only exist when the post type can
+  // actually use them (no Slides outside albums; no Clips/Audio/Transcript
+  // outside videos).
+  const visibleTabs = TABS.filter((t) => {
+    if (t === 'Slides') return isCarousel
+    if (t === 'Clips' || t === 'Audio' || t === 'Transcripción') return isVideo
+    return true
+  })
+  const activeTab: Tab = visibleTabs.includes(tab) ? tab : 'Media'
+
   const playClip = (clip: Clip) => {
     const video = clipVideo.current
     if (!video) {
@@ -257,7 +267,7 @@ export default function PostModal({
   return (
     <div className="fixed inset-0 bg-black/70 backdrop-blur-sm flex items-center justify-center z-50 p-4" onClick={onClose}>
       <div
-        className={`w-full ${tab === 'Transcripción' || tab === 'Slides' || tab === 'Clips' ? 'max-w-6xl' : 'max-w-4xl'} max-h-[90vh] overflow-y-auto rounded-2xl bg-surface border border-border shadow-pop`}
+        className={`w-full ${activeTab === 'Transcripción' || activeTab === 'Slides' || activeTab === 'Clips' ? 'max-w-6xl' : 'max-w-4xl'} max-h-[90vh] overflow-y-auto rounded-2xl bg-surface border border-border shadow-pop`}
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
@@ -307,24 +317,21 @@ export default function PostModal({
 
         {/* Tabs */}
         <div className="flex gap-1 px-5 pt-3 border-b border-border overflow-x-auto">
-          {TABS.map((t) => {
-            if (t === 'Clips' && !isVideo) return null
-            return (
-              <button
-                key={t}
-                onClick={() => setTab(t)}
-                className={`px-3 py-2.5 text-xs font-medium -mb-px border-b-2 whitespace-nowrap transition ${
-                  tab === t
-                    ? 'text-white border-accent'
-                    : 'text-gray-400 border-transparent hover:text-gray-200'
-                }`}
-              >
-                {t}
-                {t === 'Clips' && clips.length > 0 && ` (${clips.length})`}
-                {t === 'Slides' && slides.length > 0 && ` (${slides.length})`}
-              </button>
-            )
-          })}
+          {visibleTabs.map((t) => (
+            <button
+              key={t}
+              onClick={() => setTab(t)}
+              className={`px-3 py-2.5 text-xs font-medium -mb-px border-b-2 whitespace-nowrap transition ${
+                activeTab === t
+                  ? 'text-white border-accent'
+                  : 'text-gray-400 border-transparent hover:text-gray-200'
+              }`}
+            >
+              {t}
+              {t === 'Clips' && clips.length > 0 && ` (${clips.length})`}
+              {t === 'Slides' && slides.length > 0 && ` (${slides.length})`}
+            </button>
+          ))}
         </div>
 
         {/* Categories — Notion-style tags */}
@@ -428,7 +435,7 @@ export default function PostModal({
             </div>
           )}
           {/* MEDIA */}
-          {tab === 'Media' && (
+          {activeTab === 'Media' && (
             <div className="space-y-4">
               {isVideo && media.video ? (
                 <div className="space-y-2">
@@ -468,7 +475,7 @@ export default function PostModal({
           )}
 
           {/* AUDIO — isolated audio player */}
-          {tab === 'Audio' && (
+          {activeTab === 'Audio' && (
             <div className="space-y-4">
               {!isVideo && <p className="text-sm text-gray-500">Este post no tiene audio (no es un video).</p>}
               {isVideo && (
@@ -501,7 +508,7 @@ export default function PostModal({
           )}
 
           {/* TRANSCRIPTION */}
-          {tab === 'Transcripción' && (
+          {activeTab === 'Transcripción' && (
             <div className="space-y-4">
               {!isVideo && <p className="text-sm text-gray-500">Solo los videos tienen transcripción.</p>}
               {isVideo && (
@@ -522,7 +529,7 @@ export default function PostModal({
           )}
 
           {/* CAPTION */}
-          {tab === 'Caption' && (
+          {activeTab === 'Caption' && (
             <div className="space-y-4">
               <div className="rounded-md bg-panel border border-border p-4">
                 <p className="text-[11px] font-medium text-gray-500 mb-2">Caption</p>
@@ -551,7 +558,7 @@ export default function PostModal({
           )}
 
           {/* COMMENTS */}
-          {tab === 'Comentarios' && (
+          {activeTab === 'Comentarios' && (
             <div className="space-y-4">
               <div className="flex items-center gap-3">
                 <ActionButton
@@ -580,7 +587,7 @@ export default function PostModal({
           )}
 
           {/* METRICS */}
-          {tab === 'Métricas' && (
+          {activeTab === 'Métricas' && (
             <div className="space-y-3">
               <div className="flex items-center gap-2">
                 <ActionButton
@@ -632,7 +639,7 @@ export default function PostModal({
           )}
 
             {/* CLIPS — detected scene cuts, each playable on its own */}
-          {tab === 'Clips' && (
+          {activeTab === 'Clips' && (
             <div className="space-y-4">
               {media.video ? (
                 <video
@@ -714,7 +721,7 @@ export default function PostModal({
           )}
 
         {/* SLIDES — one slate per carousel slide, red drawing */}
-          {tab === 'Slides' && (
+          {activeTab === 'Slides' && (
             <div className="space-y-4">
               {!isCarousel && <p className="text-sm text-gray-500">Este post no es un álbum de fotos.</p>}
               {isCarousel && slides.length === 0 && (
@@ -763,7 +770,7 @@ export default function PostModal({
           )}
 
           {/* NOTES */}
-          {tab === 'Notas' && (
+          {activeTab === 'Notas' && (
             <div className="space-y-4">
               <div className="space-y-2">
                 <div className="flex items-center gap-2">
