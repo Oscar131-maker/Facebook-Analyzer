@@ -1,10 +1,11 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Check, Copy, ExternalLink, Heart, Loader2, MapPin, Music2, Play, Plus, Scissors, Tags, Trash2, X, XCircle } from 'lucide-react'
 import { api, pollJob } from '../api'
-import type { Category, Job, PostDetail } from '../types'
+import type { Category, Clip, Job, PostDetail } from '../types'
 import Progress from './Progress'
 import SlideAnnotator from './SlideAnnotator'
 import TranscriptPanel from './TranscriptPanel'
+import { useConfirmDialog } from './ConfirmDialog'
 
 const TABS = ['Media', 'Clips', 'Audio', 'Transcripción', 'Caption', 'Comentarios', 'Métricas', 'Slides', 'Notas'] as const
 type Tab = (typeof TABS)[number]
@@ -15,6 +16,16 @@ function fmt(n: number | null | undefined): string {
 }
 
 const fmtClipTime = (s: number) => `${Math.floor(s / 60)}:${(s % 60).toFixed(1).padStart(4, '0')}`
+
+function fmtDuration(seconds: number | null | undefined): string {
+  if (seconds == null || !Number.isFinite(seconds) || seconds < 0) return '—'
+  const total = Math.round(seconds)
+  const h = Math.floor(total / 3600)
+  const m = Math.floor((total % 3600) / 60)
+  const s = total % 60
+  if (h > 0) return `${h}:${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`
+  return `${m}:${s.toString().padStart(2, '0')}`
+}
 
 function ActionButton({
   label, onRun, busy,
@@ -67,25 +78,60 @@ export default function PostModal({
   const [catMenu, setCatMenu] = useState(false)
   const [newCat, setNewCat] = useState('')
   const [clipJob, setClipJob] = useState<{ prog: number; msg: string; running: boolean } | null>(null)
+  const [loadError, setLoadError] = useState('')
+  const [actionError, setActionError] = useState('')
   const clipVideo = useRef<HTMLVideoElement | null>(null)
   const clipEnd = useRef<number | null>(null)
+  const { confirm, dialog: confirmDialog } = useConfirmDialog()
 
-  const reload = async () => setPost(await api.postDetail(postId))
+  const reload = useCallback(async () => {
+    try {
+      setPost(await api.postDetail(postId))
+      setLoadError('')
+    } catch (e) {
+      setLoadError((e as Error).message)
+      throw e
+    }
+  }, [postId])
 
   useEffect(() => {
-    reload()
+    setPost(null)
+    setLoadError('')
+    setActionError('')
+    reload().catch(() => {})
     api.categories().then(setAllCats).catch(() => {})
     const esc = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
     window.addEventListener('keydown', esc)
     return () => window.removeEventListener('keydown', esc)
-  }, [postId])
+  }, [reload, onClose])
+
+  useEffect(() => {
+    if (post && slideIdx >= (post.slides ?? []).length) setSlideIdx(0)
+  }, [post, slideIdx])
 
   if (!post) {
     return (
-      <div className="fixed inset-0 bg-black/70 backdrop-blur-sm flex items-center justify-center z-50">
-        <div className="flex items-center gap-2 text-gray-400 text-sm">
-          <Loader2 size={16} className="animate-spin" aria-hidden />
-          Cargando post…
+      <div className="fixed inset-0 bg-black/70 backdrop-blur-sm flex items-center justify-center z-50 p-4">
+        <div className="rounded-xl border border-border bg-surface px-5 py-4 shadow-pop">
+          {loadError ? (
+            <div className="space-y-3">
+              <p className="text-sm font-medium text-red-300">No se pudo cargar el post.</p>
+              <p className="max-w-sm text-xs leading-relaxed text-gray-400">{loadError}</p>
+              <div className="flex justify-end gap-2">
+                <button onClick={onClose} className="rounded-md border border-border px-3 py-1.5 text-xs text-gray-300 hover:border-gray-500">
+                  Cerrar
+                </button>
+                <button onClick={() => reload().catch(() => {})} className="rounded-md bg-accent px-3 py-1.5 text-xs font-medium text-white hover:bg-blue-500">
+                  Reintentar
+                </button>
+              </div>
+            </div>
+          ) : (
+            <div className="flex items-center gap-2 text-gray-400 text-sm">
+              <Loader2 size={16} className="animate-spin" aria-hidden />
+              Cargando post…
+            </div>
+          )}
         </div>
       </div>
     )
@@ -117,41 +163,95 @@ export default function PostModal({
 
   const addNote = async () => {
     if (!noteText.trim()) return
-    await api.addNote(postId, noteKind, noteText.trim())
-    setNoteText('')
-    await reload()
+    try {
+      await api.addNote(postId, noteKind, noteText.trim())
+      setNoteText('')
+      setActionError('')
+      await reload()
+    } catch (e) {
+      setActionError(`No se pudo guardar la nota: ${(e as Error).message}`)
+    }
   }
 
   const copyAllOcr = async () => {
-    // Refetch so manually edited+saved OCR is always what gets copied
-    const fresh = await api.postDetail(post.id)
-    const blocks = fresh.slides.map((s) => `Slide ${s.n}\n${s.ocr_text ?? ''}`)
-    await navigator.clipboard.writeText(`Enlace: ${post.url ?? ''}\n` + blocks.join('\n'))
-    setCopiedAll(true)
-    setTimeout(() => setCopiedAll(false), 1500)
+    try {
+      // Refetch so manually edited+saved OCR is always what gets copied
+      const fresh = await api.postDetail(post.id)
+      const blocks = (fresh.slides ?? []).map((s) => `Slide ${s.n}\n${s.ocr_text ?? ''}`)
+      await navigator.clipboard.writeText(`Enlace: ${post.url ?? ''}\n` + blocks.join('\n'))
+      setCopiedAll(true)
+      setActionError('')
+      setTimeout(() => setCopiedAll(false), 1500)
+    } catch (e) {
+      setActionError(`No se pudo copiar el OCR: ${(e as Error).message}`)
+    }
   }
 
-  const media = post.media
+  const media = post.media ?? {}
   const isVideo = post.type === 'Video'
   const isCarousel = post.type === 'Sidecar'
+  const clips = post.clips ?? []
+  const slides = post.slides ?? []
+  const notes = post.notes ?? []
+  const comments = post.comments ?? []
   const assignedIds = (post.categories ?? []).map((c) => c.id)
+  const currentSlide = slides[Math.min(slideIdx, Math.max(slides.length - 1, 0))]
+
+  const playClip = (clip: Clip) => {
+    const video = clipVideo.current
+    if (!video) {
+      setActionError('Primero descarga la media del post para reproducir clips.')
+      return
+    }
+
+    const startPlayback = () => {
+      video.currentTime = clip.start_s
+      clipEnd.current = Math.max(clip.end_s, clip.start_s + 0.1)
+      try {
+        const result = video.play?.()
+        result?.catch?.(() => {
+          setActionError('El navegador bloqueó la reproducción automática. Pulsa play en el reproductor.')
+        })
+      } catch {
+        // Some test environments expose play() without implementing it.
+      }
+    }
+
+    if (video.readyState >= HTMLMediaElement.HAVE_METADATA) {
+      startPlayback()
+    } else {
+      video.addEventListener('loadedmetadata', startPlayback, { once: true })
+      video.load()
+    }
+    video.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
+  }
 
   const toggleCat = async (id: number) => {
     const next = assignedIds.includes(id)
       ? assignedIds.filter((x) => x !== id)
       : [...assignedIds, id]
-    await api.setPostCategories(post.id, next)
-    await reload()
+    try {
+      await api.setPostCategories(post.id, next)
+      setActionError('')
+      await reload()
+    } catch (e) {
+      setActionError(`No se pudo actualizar la categoría: ${(e as Error).message}`)
+    }
   }
 
   const createCat = async () => {
     const name = newCat.trim()
     if (!name) return
-    const c = await api.createCategory(name)
-    setAllCats((prev) => (prev.some((x) => x.id === c.id) ? prev : [...prev, c]))
-    await api.setPostCategories(post.id, [...assignedIds, c.id])
-    setNewCat('')
-    await reload()
+    try {
+      const c = await api.createCategory(name)
+      setAllCats((prev) => (prev.some((x) => x.id === c.id) ? prev : [...prev, c]))
+      await api.setPostCategories(post.id, [...assignedIds, c.id])
+      setNewCat('')
+      setActionError('')
+      await reload()
+    } catch (e) {
+      setActionError(`No se pudo crear la categoría: ${(e as Error).message}`)
+    }
   }
 
   return (
@@ -178,10 +278,20 @@ export default function PostModal({
             {post.source === 'manual' && onDeleted && (
               <button
                 onClick={async () => {
-                  if (!window.confirm('¿Eliminar este post y su media de la biblioteca?')) return
-                  await api.deletePost(post.id)
-                  onDeleted()
-                  onClose()
+                  const accepted = await confirm({
+                    title: 'Eliminar post guardado',
+                    description: 'Se eliminarán este post y su media de la biblioteca.\nEsta acción no se puede deshacer.',
+                    confirmLabel: 'Eliminar post',
+                    tone: 'danger',
+                  })
+                  if (!accepted) return
+                  try {
+                    await api.deletePost(post.id)
+                    onDeleted()
+                    onClose()
+                  } catch (e) {
+                    setActionError(`No se pudo eliminar el post: ${(e as Error).message}`)
+                  }
                 }}
                 className="text-xs text-red-400 hover:text-red-300"
               >
@@ -210,8 +320,8 @@ export default function PostModal({
                 }`}
               >
                 {t}
-                {t === 'Clips' && post.clips.length > 0 && ` (${post.clips.length})`}
-                {t === 'Slides' && post.slides.length > 0 && ` (${post.slides.length})`}
+                {t === 'Clips' && clips.length > 0 && ` (${clips.length})`}
+                {t === 'Slides' && slides.length > 0 && ` (${slides.length})`}
               </button>
             )
           })}
@@ -265,10 +375,21 @@ export default function PostModal({
                         </button>
                         <button
                           onClick={async () => {
-                            if (!window.confirm(`¿Eliminar la categoría "${c.name}"? Se quitará de todos los posts.`)) return
-                            await api.deleteCategory(c.id)
-                            setAllCats((prev) => prev.filter((x) => x.id !== c.id))
-                            await reload()
+                            const accepted = await confirm({
+                              title: `Eliminar categoría “${c.name}”`,
+                              description: 'Se quitará de todos los posts. Esta acción no se puede deshacer.',
+                              confirmLabel: 'Eliminar categoría',
+                              tone: 'danger',
+                            })
+                            if (!accepted) return
+                            try {
+                              await api.deleteCategory(c.id)
+                              setAllCats((prev) => prev.filter((x) => x.id !== c.id))
+                              setActionError('')
+                              await reload()
+                            } catch (e) {
+                              setActionError(`No se pudo eliminar la categoría: ${(e as Error).message}`)
+                            }
                           }}
                           title="Eliminar categoría"
                           className="mr-1 hidden rounded p-1 text-gray-600 hover:text-red-400 group-hover/cat:block"
@@ -301,14 +422,24 @@ export default function PostModal({
         </div>
 
         <div className="p-5">
+          {actionError && (
+            <div role="alert" className="mb-4 rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs leading-relaxed text-red-200">
+              {actionError}
+            </div>
+          )}
           {/* MEDIA */}
           {tab === 'Media' && (
             <div className="space-y-4">
               {isVideo && media.video ? (
-                <video src={media.video} controls className="max-h-[60vh] rounded-md mx-auto" />
+                <div className="space-y-2">
+                  <video src={media.video} controls preload="metadata" className="max-h-[60vh] rounded-md mx-auto w-full object-contain" />
+                  <p className="text-center text-xs text-gray-500">
+                    Duración: <span className="font-medium text-gray-300">{fmtDuration(post.video_duration)}</span>
+                  </p>
+                </div>
               ) : isCarousel ? (
                 <div className="flex gap-2 overflow-x-auto pb-2">
-                  {post.slides.map((s) => (
+                  {slides.map((s) => (
                     <img key={s.n} src={s.image_url ?? undefined} alt="" className="h-56 rounded-md border border-border" />
                   ))}
                 </div>
@@ -430,11 +561,11 @@ export default function PostModal({
                 />
                 <span className="text-xs text-gray-500">{post.comments_count ?? 0} comentarios según FB</span>
               </div>
-              {post.comments.length === 0 && (post.latest_comments?.length ?? 0) === 0 && (
+              {comments.length === 0 && (post.latest_comments?.length ?? 0) === 0 && (
                 <p className="text-sm text-gray-500">Sin comentarios guardados.</p>
               )}
               <ul className="space-y-2">
-                {(post.comments.length > 0 ? post.comments : post.latest_comments ?? []).map((c) => (
+                {(comments.length > 0 ? comments : post.latest_comments ?? []).map((c) => (
                   <li key={c.id} className="rounded-md bg-panel border border-border p-3 text-sm">
                     <div className="flex items-center gap-2 text-xs text-gray-500 mb-1">
                       <span className="text-gray-300 font-medium">@{c.owner_username ?? c.ownerUsername ?? '?'}</span>
@@ -465,7 +596,7 @@ export default function PostModal({
                 { label: 'Comentarios', value: fmt(post.comments_count) },
                 { label: 'Compartidos', value: fmt(post.shares_count) },
                 { label: 'Visualizaciones', value: fmt(post.video_play_count) },
-                { label: 'Duración', value: post.video_duration ? `${Math.round(post.video_duration)}s` : '—' },
+                { label: 'Duración', value: fmtDuration(post.video_duration) },
                 { label: 'Ratio comments/likes', value: post.likes_count && post.likes_count > 0 && post.comments_count != null
                     ? `${((post.comments_count / post.likes_count) * 100).toFixed(2)}%` : '—' },
                 { label: 'Tipo', value: post.type },
@@ -529,7 +660,7 @@ export default function PostModal({
                 >
                   {clipJob?.running
                     ? 'Analizando…'
-                    : post.clips.length ? 'Re-detectar cortes' : 'Detectar cortes'}
+                    : clips.length ? 'Re-detectar cortes' : 'Detectar cortes'}
                 </button>
                 {clipJob?.running ? (
                   <Progress value={clipJob.prog || null} label={clipJob.msg} className="w-56" />
@@ -540,24 +671,17 @@ export default function PostModal({
                     </span>
                   )
                 )}
-                {post.clips.length > 0 && (
-                  <span className="ml-auto text-xs text-gray-500">{post.clips.length} clips</span>
+                {clips.length > 0 && (
+                  <span className="ml-auto text-xs text-gray-500">{clips.length} clips</span>
                 )}
               </div>
 
-              {post.clips.length > 0 && (
+              {clips.length > 0 && (
                 <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
-                  {post.clips.map((c) => (
+                  {clips.map((c) => (
                     <button
                       key={c.n}
-                      onClick={() => {
-                        const v = clipVideo.current
-                        if (!v) return
-                        v.currentTime = c.start_s
-                        clipEnd.current = c.end_s
-                        v.play().catch(() => {})
-                        v.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
-                      }}
+                      onClick={() => playClip(c)}
                       title={`Reproducir clip ${c.n}`}
                       className="group rounded-lg overflow-hidden border border-border bg-panel text-left hover:border-accent transition"
                     >
@@ -593,17 +717,17 @@ export default function PostModal({
           {tab === 'Slides' && (
             <div className="space-y-4">
               {!isCarousel && <p className="text-sm text-gray-500">Este post no es un álbum de fotos.</p>}
-              {isCarousel && post.slides.length === 0 && (
+              {isCarousel && slides.length === 0 && (
                 <div className="space-y-3">
                   <p className="text-sm text-gray-500">No hay fotos del álbum descargadas.</p>
                   <ActionButton label="Descargar media" onRun={() => runJob(() => api.downloadMedia(post.id))} busy={false} />
                 </div>
               )}
-              {isCarousel && post.slides.length > 0 && (
+              {isCarousel && slides.length > 0 && (
                 <>
                   <div className="flex items-center gap-2 flex-wrap">
                     <div className="flex gap-1">
-                      {post.slides.map((s, i) => (
+                      {slides.map((s, i) => (
                         <button
                           key={s.n}
                           onClick={() => setSlideIdx(i)}
@@ -625,12 +749,14 @@ export default function PostModal({
                         : <><Copy size={13} aria-hidden /> Copiar todos los OCR</>}
                     </button>
                   </div>
-                  <SlideAnnotator
-                    key={post.slides[slideIdx].id}
-                    slide={post.slides[slideIdx]}
-                    postId={post.id}
-                    onChanged={reload}
-                  />
+                  {currentSlide && (
+                    <SlideAnnotator
+                      key={currentSlide.id}
+                      slide={currentSlide}
+                      postId={post.id}
+                      onChanged={reload}
+                    />
+                  )}
                 </>
               )}
             </div>
@@ -664,7 +790,7 @@ export default function PostModal({
                 />
               </div>
               <ul className="space-y-2">
-                {post.notes.map((n) => (
+                {notes.map((n) => (
                   <li key={n.id} className="flex items-start justify-between rounded-md bg-panel border border-border p-3 text-sm">
                     <div>
                       <span className={`inline-flex items-center gap-1 text-xs font-medium ${
@@ -678,17 +804,25 @@ export default function PostModal({
                       </span>
                       <p className="text-gray-200 mt-1">{n.text}</p>
                     </div>
-                    <button onClick={() => api.deleteNote(n.id).then(reload)} className="text-gray-500 hover:text-red-400 text-xs">
+                    <button
+                      onClick={() =>
+                        api.deleteNote(n.id)
+                          .then(reload)
+                          .catch((e) => setActionError(`No se pudo borrar la nota: ${(e as Error).message}`))
+                      }
+                      className="text-gray-500 hover:text-red-400 text-xs"
+                    >
                       borrar
                     </button>
                   </li>
                 ))}
-                {post.notes.length === 0 && <p className="text-sm text-gray-500">Sin notas todavía.</p>}
+                {notes.length === 0 && <p className="text-sm text-gray-500">Sin notas todavía.</p>}
               </ul>
             </div>
           )}
         </div>
       </div>
+      {confirmDialog}
     </div>
   )
 }

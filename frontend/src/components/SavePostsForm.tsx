@@ -94,7 +94,7 @@ export default function SavePostsForm({ onDone }: { onDone: () => void }) {
         <button
           onClick={submit}
           disabled={busy || urls.length === 0}
-          className="rounded-md bg-accent px-4 py-1.5 text-xs font-medium text-white hover:bg-pink-600 disabled:opacity-50"
+          className="rounded-md bg-accent px-4 py-1.5 text-xs font-medium text-white hover:bg-blue-500 disabled:opacity-50"
         >
           {busy ? 'Guardando…' : `Guardar y analizar (${urls.length})`}
         </button>

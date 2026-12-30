@@ -25,8 +25,12 @@ export default function NotesModal({
   onClose: () => void
 }) {
   const [notes, setNotes] = useState<ProfileNote[] | null>(null)
+  const [error, setError] = useState('')
 
-  const reload = () => api.profileNotes(username).then(setNotes)
+  const reload = () =>
+    api.profileNotes(username)
+      .then((n) => { setNotes(n); setError('') })
+      .catch((e) => setError(`No se pudieron cargar las notas: ${(e as Error).message}`))
   useEffect(() => {
     reload()
     const esc = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
@@ -47,10 +51,18 @@ export default function NotesModal({
           </button>
         </div>
         <div className="p-5 space-y-3">
-          {notes === null && (
+          {notes === null && !error && (
             <p className="flex items-center gap-2 text-sm text-gray-500">
               <Loader2 size={14} className="animate-spin" aria-hidden /> Cargando…
             </p>
+          )}
+          {error && (
+            <div role="alert" className="flex items-center justify-between gap-3 rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs leading-relaxed text-red-200">
+              <span>{error}</span>
+              <button onClick={reload} className="shrink-0 rounded-md border border-red-500/40 px-2 py-1 hover:bg-red-500/10">
+                Reintentar
+              </button>
+            </div>
           )}
           {notes?.length === 0 && (
             <p className="text-sm text-gray-500">Sin notas en esta página. Agrégalas desde la pestaña "Notas" de cada post.</p>
@@ -77,7 +89,11 @@ export default function NotesModal({
                 )}
                 <span className="flex-1" />
                 <button
-                  onClick={() => api.deleteNote(n.id).then(reload)}
+                  onClick={() =>
+                    api.deleteNote(n.id)
+                      .then(reload)
+                      .catch((e) => setError(`No se pudo borrar la nota: ${(e as Error).message}`))
+                  }
                   className="text-gray-500 hover:text-red-400"
                 >
                   borrar

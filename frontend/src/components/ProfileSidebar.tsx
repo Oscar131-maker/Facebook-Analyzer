@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { Bookmark, MoreVertical, ScanSearch, ScrollText, Search, SlidersHorizontal, Trash2, X } from 'lucide-react'
+import { Bookmark, MoreVertical, ScanSearch, ScrollText, Search, SlidersHorizontal, Trash2, UserPlus, X } from 'lucide-react'
 import type { Profile } from '../types'
 
 interface SmartFilters {
@@ -26,6 +26,8 @@ export default function ProfileSidebar({
   onDeleteProfile,
   logsActive,
   onSelectLogs,
+  addActive,
+  onAddAccount,
 }: {
   profiles: Profile[]
   active: string | null
@@ -35,6 +37,8 @@ export default function ProfileSidebar({
   onDeleteProfile: (username: string) => void
   logsActive: boolean
   onSelectLogs: () => void
+  addActive: boolean
+  onAddAccount: () => void
 }) {
   const [query, setQuery] = useState('')
   const [showFilters, setShowFilters] = useState(false)
@@ -100,6 +104,22 @@ export default function ProfileSidebar({
         </div>
       </div>
       <nav aria-label="Historial" className="flex-1 overflow-y-auto py-2">
+        <button
+          onClick={onAddAccount}
+          aria-current={addActive ? 'page' : undefined}
+          className={`w-full text-left flex items-center gap-3 px-4 py-2.5 border-l-2 hover:bg-white/5 ${
+            addActive ? 'bg-accent/10 border-l-accent' : 'border-l-transparent'
+          }`}
+        >
+          <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-accent/15 text-accent ring-1 ring-accent/30">
+            <UserPlus size={16} aria-hidden />
+          </span>
+          <span className="min-w-0">
+            <span className="block text-sm font-semibold text-white">Agregar nueva cuenta</span>
+            <span className="block text-xs text-gray-500">Analizar una página de Facebook</span>
+          </span>
+        </button>
+
         <button
           onClick={onSelectSaved}
           aria-current={active === '__saved__' ? 'page' : undefined}

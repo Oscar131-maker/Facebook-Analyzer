@@ -111,3 +111,52 @@ input:focus-visible, textarea:focus-visible, select:focus-visible {
   height: 4px;
   background: transparent;
 }
+
+/* Report help tooltips: readable multiline explanations without native title text. */
+.report-tooltip {
+  position: absolute;
+  left: 50%;
+  top: 1.35rem;
+  z-index: 60;
+  width: min(21rem, calc(100vw - 2.5rem));
+  max-height: 18rem;
+  overflow-y: auto;
+  transform: translateX(-50%) translateY(-2px);
+  white-space: pre-line;
+  border: 1px solid #343a49;
+  border-radius: 0.75rem;
+  background: rgb(13 15 20 / 0.98);
+  padding: 0.8rem 0.9rem;
+  color: #d5dae5;
+  font-family: 'Instrument Sans', 'Segoe UI', system-ui, sans-serif;
+  font-size: 0.76rem;
+  font-weight: 400;
+  line-height: 1.55;
+  letter-spacing: 0;
+  text-align: left;
+  text-transform: none;
+  box-shadow: 0 14px 34px -10px rgb(0 0 0 / 0.65), 0 0 0 1px rgb(255 255 255 / 0.03);
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity .12s ease, transform .12s ease, visibility .12s ease;
+}
+.group:hover .report-tooltip,
+.group:focus .report-tooltip,
+.group:focus-within .report-tooltip {
+  opacity: 1;
+  visibility: visible;
+  transform: translateX(-50%) translateY(0);
+}
+@media (max-width: 640px) {
+  .report-tooltip {
+    left: auto;
+    right: -0.75rem;
+    transform: translateY(-2px);
+  }
+  .group:hover .report-tooltip,
+  .group:focus .report-tooltip,
+  .group:focus-within .report-tooltip {
+    transform: translateY(0);
+  }
+}

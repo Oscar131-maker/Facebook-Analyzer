@@ -275,7 +275,7 @@ export default function FilterBar({
               key={c.key}
               onClick={() => clearChip(c.key)}
               title="Quitar filtro"
-              className="flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] bg-accent/15 border border-accent/40 text-pink-200 hover:border-red-400 hover:text-red-300 transition"
+              className="flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] bg-accent/15 border border-accent/40 text-blue-200 hover:border-red-400 hover:text-red-300 transition"
             >
               {c.label} <X size={12} aria-hidden />
             </button>
@@ -285,7 +285,7 @@ export default function FilterBar({
               key={`cat-${id}`}
               onClick={() => toggleCat(id)}
               title="Quitar categoría"
-              className="flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] bg-accent/15 border border-accent/40 text-pink-200 hover:border-red-400 hover:text-red-300 transition"
+              className="flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] bg-accent/15 border border-accent/40 text-blue-200 hover:border-red-400 hover:text-red-300 transition"
             >
               <Tags size={10} aria-hidden /> {catName(id)} <X size={12} aria-hidden />
             </button>

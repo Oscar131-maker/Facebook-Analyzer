@@ -18,6 +18,7 @@ export default function SlideAnnotator({ slide, postId, onChanged }: Props) {
   const [drawing, setDrawing] = useState(false)
   const [saving, setSaving] = useState(false)
   const [saved, setSaved] = useState(false)
+  const [annMsg, setAnnMsg] = useState('')
   const [natural, setNatural] = useState<[number, number] | null>(null)
 
   const [draft, setDraft] = useState(slide.ocr_text ?? '')
@@ -57,9 +58,13 @@ export default function SlideAnnotator({ slide, postId, onChanged }: Props) {
   const undoOcr = () => { setDraft(savedText); setOcrMsg('') }
 
   const copySlideOcr = async () => {
-    await navigator.clipboard.writeText(draft)
-    setCopied(true)
-    setTimeout(() => setCopied(false), 1500)
+    try {
+      await navigator.clipboard.writeText(draft)
+      setCopied(true)
+      setTimeout(() => setCopied(false), 1500)
+    } catch {
+      setOcrMsg('No se pudo acceder al portapapeles')
+    }
   }
 
   const pos = (e: React.MouseEvent) => {
@@ -117,7 +122,10 @@ export default function SlideAnnotator({ slide, postId, onChanged }: Props) {
       if (blob) {
         await api.saveAnnotation(postId, slide.n, blob)
         setSaved(true)
+        setAnnMsg('')
       }
+    } catch (e) {
+      setAnnMsg(`Error al guardar: ${(e as Error).message}`)
     } finally {
       setSaving(false)
     }
@@ -165,7 +173,7 @@ export default function SlideAnnotator({ slide, postId, onChanged }: Props) {
             <button
               onClick={saveOcr}
               disabled={!dirty}
-              className="px-3 py-1 rounded bg-accent text-white hover:bg-pink-600 disabled:opacity-50"
+              className="px-3 py-1 rounded bg-accent text-white hover:bg-blue-500 disabled:opacity-50"
             >
               <Save size={13} aria-hidden /> Guardar OCR
             </button>
@@ -208,7 +216,7 @@ export default function SlideAnnotator({ slide, postId, onChanged }: Props) {
             <button
               onClick={save}
               disabled={saving}
-              className="px-3 py-1 rounded bg-accent text-white hover:bg-pink-600 disabled:opacity-50"
+              className="px-3 py-1 rounded bg-accent text-white hover:bg-blue-500 disabled:opacity-50"
             >
               {saving ? 'Guardando…' : saved ? <><Check size={13} aria-hidden /> Guardado</> : <><Save size={13} aria-hidden /> Guardar pizarra</>}
             </button>
@@ -222,6 +230,7 @@ export default function SlideAnnotator({ slide, postId, onChanged }: Props) {
                 Ver anotación previa
               </a>
             )}
+            {annMsg && <span role="alert" className="text-[11px] text-red-300">{annMsg}</span>}
           </div>
         </div>
       </div>

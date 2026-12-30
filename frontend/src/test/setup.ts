@@ -11,3 +11,12 @@ if (typeof globalThis.ResizeObserver === 'undefined') {
     disconnect() {}
   } as unknown as typeof ResizeObserver
 }
+
+// jsdom doesn't implement smooth scrolling or media playback — stub no-ops so
+// components that seek/play video don't throw in tests.
+Element.prototype.scrollIntoView = () => {}
+window.HTMLMediaElement.prototype.load = () => {}
+window.HTMLMediaElement.prototype.pause = () => {}
+window.HTMLMediaElement.prototype.play = function () {
+  return Promise.resolve()
+}

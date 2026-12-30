@@ -540,8 +540,12 @@ def _persist_url_items(items: list[dict], username: str, source: str,
         if row is None:
             continue
         owner = row["owner"] or username
-        if source == "manual":
-            db.ensure_stub_profile(owner, now)
+        # Always satisfy the post→profile FK: URL-mode scrapes (refresh-top,
+        # per-post refresh) can return items whose owner handle differs from
+        # the requested username — same FK failure the profile path fixed by
+        # attaching to `username`. INSERT OR IGNORE is a no-op when the row
+        # already exists, so this costs nothing on the happy path.
+        db.ensure_stub_profile(owner, now)
         db.upsert_post(row, owner, now, source=source)
         _save_fb_transcript(row, "auto")
         _save_fb_comments(row)

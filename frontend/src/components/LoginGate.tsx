@@ -56,7 +56,7 @@ export default function LoginGate({ children }: { children: React.ReactNode }) {
   }
 
   return (
-    <div className="h-full flex items-center justify-center bg-bg px-4">
+    <div className="h-full flex items-center justify-center bg-surface px-4">
       <form
         onSubmit={submit}
         className="w-full max-w-sm rounded-2xl border border-border bg-panel p-8 shadow-xl"

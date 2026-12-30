@@ -135,7 +135,7 @@ export default function ScrapeForm({ onDone }: { onDone: (username: string) => v
         <button
           type="submit"
           disabled={busy}
-          className="rounded-md bg-accent px-4 py-2 text-sm font-medium text-white hover:bg-pink-600 disabled:opacity-50"
+          className="rounded-md bg-accent px-4 py-2 text-sm font-medium text-white hover:bg-blue-500 disabled:opacity-50"
         >
           {busy ? 'Analizando…' : 'Analizar'}
         </button>

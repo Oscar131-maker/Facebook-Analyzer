@@ -13,6 +13,8 @@ import ReportView from './components/ReportView'
 import LogsView from './components/LogsView'
 import Progress from './components/Progress'
 import FilterBar, { EMPTY_FILTERS, applyFilters, sortPosts } from './components/FilterBar'
+import { useConfirmDialog } from './components/ConfirmDialog'
+import Toast, { type ToastKind } from './components/Toast'
 import type { Post, Profile } from './types'
 
 const SAVED = '__saved__'
@@ -31,6 +33,8 @@ export default function App() {
   const [loadingPosts, setLoadingPosts] = useState(false)
   const [reportMode, setReportMode] = useState(false)
   const [logsMode, setLogsMode] = useState(false)
+  const [toast, setToast] = useState<{ message: string; kind: ToastKind } | null>(null)
+  const { confirm, dialog: confirmDialog } = useConfirmDialog()
 
   const refreshProfiles = useCallback(async () => {
     try {
@@ -66,6 +70,15 @@ export default function App() {
     }
   }, [])
 
+  const showAddAccount = useCallback(() => {
+    setActive(null)
+    setPosts([])
+    setOpenPost(null)
+    setShowNotes(false)
+    setReportMode(false)
+    setLogsMode(false)
+  }, [])
+
   useEffect(() => {
     refreshProfiles()
     api.savedPosts().then((l) => setSavedCount(l.length)).catch(() => {})
@@ -95,9 +108,13 @@ export default function App() {
   const deleteProfile = useCallback(async (username: string) => {
     const prof = profiles.find((p) => p.username === username)
     const n = prof?.stored_posts ?? 0
-    if (!window.confirm(
-      `¿Eliminar @${username} y sus ${n} posts de la base de datos?\nEsta acción no se puede deshacer.`,
-    )) return
+    const accepted = await confirm({
+      title: `Eliminar @${username}`,
+      description: `Se eliminarán la página y sus ${n} posts de la base de datos.\nEsta acción no se puede deshacer.`,
+      confirmLabel: 'Eliminar página',
+      tone: 'danger',
+    })
+    if (!accepted) return
     try {
       await api.deleteProfile(username)
       await refreshProfiles()
@@ -106,10 +123,11 @@ export default function App() {
         setPosts([])
         setOpenPost(null)
       }
+      setToast({ kind: 'success', message: `@${username} eliminado correctamente.` })
     } catch (e) {
-      window.alert(`No se pudo eliminar @${username}: ${(e as Error).message}`)
+      setToast({ kind: 'error', message: `No se pudo eliminar @${username}.\n${(e as Error).message}` })
     }
-  }, [profiles, active, refreshProfiles])
+  }, [profiles, active, refreshProfiles, confirm])
 
   const filtered = sortPosts(applyFilters(posts, filters), filters.sort)
   const activeProfile = profiles.find((p) => p.username === active) ?? null
@@ -134,6 +152,8 @@ export default function App() {
           setLogsMode(true)
           setOpenPost(null)
         }}
+        addActive={active === null && !logsMode}
+        onAddAccount={showAddAccount}
       />
 
       <main className="flex-1 flex flex-col overflow-hidden">
@@ -285,6 +305,14 @@ export default function App() {
         />
       )}
       <LogPanel />
+      {confirmDialog}
+      {toast && (
+        <Toast
+          message={toast.message}
+          kind={toast.kind}
+          onClose={() => setToast(null)}
+        />
+      )}
     </div>
   )
 }

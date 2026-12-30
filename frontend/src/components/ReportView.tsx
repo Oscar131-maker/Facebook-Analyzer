@@ -32,7 +32,7 @@ function Card({ title, tip, children, className = '' }: {
             className="group relative inline-flex cursor-help text-gray-500 hover:text-accent focus-visible:text-accent"
           >
             <Info size={14} aria-hidden />
-            <span className="pointer-events-none absolute left-1/2 top-4 z-30 hidden w-72 -translate-x-1/2 whitespace-pre-line rounded-md border border-border bg-surface p-3 text-xs font-sans font-normal leading-relaxed normal-case tracking-normal text-gray-300 shadow-pop group-hover:block group-focus:block">
+            <span role="tooltip" className="report-tooltip">
               {tip}
             </span>
           </span>
@@ -50,6 +50,16 @@ function Kpi({ label, value, sub }: { label: string; value: string; sub?: string
       <p className="text-2xl font-display font-bold text-white mt-1">{value}</p>
       {sub && <p className="text-[11px] text-gray-500 mt-0.5">{sub}</p>}
     </div>
+  )
+}
+
+function AxisCaption({ x, y }: { x: string; y: string }) {
+  return (
+    <p className="mt-2 border-t border-border/50 pt-2 text-[10px] leading-relaxed text-gray-500">
+      <span className="font-semibold text-gray-400">Eje X:</span> {x}
+      <span className="mx-1.5 text-gray-600">·</span>
+      <span className="font-semibold text-gray-400">Eje Y:</span> {y}
+    </p>
   )
 }
 
@@ -199,17 +209,20 @@ export default function ReportView({ posts, title, followers, savedMode, onClose
     setTimeout(() => setExported(false), 1500)
   }
 
-  const Hist = ({ data, name }: { data: ReturnType<typeof histogram>; name: string }) => (
-    <ResponsiveContainer width="100%" height={170}>
-      <ComposedChart data={data}>
-        <CartesianGrid stroke="#2a2a33" vertical={false} />
-        <XAxis dataKey="label" tick={{ fontSize: 9, fill: '#6b7280' }} interval="preserveStartEnd" />
-        <YAxis tick={{ fontSize: 9, fill: '#6b7280' }} allowDecimals={false} />
-        <Tooltip {...chartStyle} />
-        <Bar dataKey="count" name={name} fill="#60a5fa" opacity={0.75} radius={[3, 3, 0, 0]} />
-        <Line dataKey="bell" name="Gauss" stroke="#60a5fa" dot={false} strokeWidth={1.5} />
-      </ComposedChart>
-    </ResponsiveContainer>
+  const Hist = ({ data, name, xLabel }: { data: ReturnType<typeof histogram>; name: string; xLabel: string }) => (
+    <div>
+      <ResponsiveContainer width="100%" height={170}>
+        <ComposedChart data={data}>
+          <CartesianGrid stroke="#2a2a33" vertical={false} />
+          <XAxis dataKey="label" tick={{ fontSize: 9, fill: '#6b7280' }} interval="preserveStartEnd" />
+          <YAxis tick={{ fontSize: 9, fill: '#6b7280' }} allowDecimals={false} />
+          <Tooltip {...chartStyle} />
+          <Bar dataKey="count" name={name} fill="#60a5fa" opacity={0.75} radius={[3, 3, 0, 0]} />
+          <Line dataKey="bell" name="Gauss" stroke="#60a5fa" dot={false} strokeWidth={1.5} />
+        </ComposedChart>
+      </ResponsiveContainer>
+      <AxisCaption x={xLabel} y="Número de posts dentro de cada rango" />
+    </div>
   )
 
   const TermTable = ({ rows, name }: { rows: { term: string; posts: number; avgLikes: number }[]; name: string }) => (
@@ -269,13 +282,13 @@ export default function ReportView({ posts, title, followers, savedMode, onClose
       {/* distributions */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
         <Card title="Distribución likes + campana" tip={'Cada barra = cuántos posts caen en ese rango de likes. La curva azul es la campana de Gauss esperada (μ, σ de tu data).\n\nCómo leerla: si la mayoría de posts está a la izquierda y pocos muy a la derecha, tu cuenta depende de virales puntuales. Los posts fuera de la campana a la derecha son los que debes replicar.'}>
-          <Hist data={histLikes} name="posts" />
+          <Hist data={histLikes} name="posts" xLabel="Rango de likes por post" />
         </Card>
         <Card title="Distribución comentarios + campana" tip={'Igual que likes pero midiendo conversación.\n\nCómo leerla: muchos comentarios = comunidad comprometida (o polémica). Posts a la derecha de la curva generan debate — analiza sus captions/CTA.'}>
-          <Hist data={histComments} name="posts" />
+          <Hist data={histComments} name="posts" xLabel="Rango de comentarios por post" />
         </Card>
         <Card title="Distribución views + campana" tip={'Solo posts con visualizaciones (videos).\n\nCómo leerla: una campana ancha y plana = alcance impredecible; estrecha = alcance consistente. Compara vistas vs likes: vistas altas y likes bajos = el contenido entretiene pero no conecta.'}>
-          <Hist data={histViews} name="posts" />
+          <Hist data={histViews} name="posts" xLabel="Rango de visualizaciones por video" />
         </Card>
       </div>
 
@@ -291,6 +304,7 @@ export default function ReportView({ posts, title, followers, savedMode, onClose
               <Line dataKey="eng" name="engagement" stroke="#60a5fa" dot={false} strokeWidth={1.5} />
             </LineChart>
           </ResponsiveContainer>
+          <AxisCaption x="Fecha de publicación en orden cronológico" y="Engagement total del post (likes + comentarios + compartidos)" />
         </Card>
         <Card title="Cuándo funciona — día × hora (engagement prom.)" tip={'Cada celda = engagement promedio de los posts publicados ese día y franja horaria. Más azul = mejor rendimiento. Pasa el mouse para ver el número exacto.\n\nCómo leerla: publica en las celdas más azules. Ojo: si una celda solo tiene 1 post, el promedio puede engañar — prioriza franjas con varios posts.'}>
           <div className="grid gap-1" style={{ gridTemplateColumns: `2rem repeat(${HOUR_B.length},1fr)` }}>
@@ -313,6 +327,7 @@ export default function ReportView({ posts, title, followers, savedMode, onClose
               </Fragment>
             ))}
           </div>
+          <AxisCaption x="Franja horaria de publicación (0–24 h)" y="Día de la semana; el color indica engagement promedio" />
         </Card>
       </div>
 
@@ -328,6 +343,7 @@ export default function ReportView({ posts, title, followers, savedMode, onClose
               <Bar dataKey="avgComments" name="comments prom." fill="#60a5fa" radius={[0, 3, 3, 0]} />
             </ComposedChart>
           </ResponsiveContainer>
+          <AxisCaption x="Promedio de likes y comentarios" y="Tipo o producto del post" />
         </Card>
         <Card title="Duración de video (likes prom.)" tip={'Agrupa videos por duración y compara likes promedio.\n\nCómo leerla: si ≤15s gana, tu audiencia prefiere contenido rápido; si >60s gana, premia profundidad. Ajusta la duración de tus próximos videos al bucket ganador.'}>
           <ResponsiveContainer width="100%" height={160}>
@@ -338,17 +354,21 @@ export default function ReportView({ posts, title, followers, savedMode, onClose
               <Bar dataKey="avgLikes" name="likes prom." fill="#60a5fa" radius={[3, 3, 0, 0]} />
             </ComposedChart>
           </ResponsiveContainer>
+          <AxisCaption x="Rango de duración del video" y="Likes promedio de los videos en ese rango" />
         </Card>
         <Card title="Álbumes — nº de fotos (likes prom.)" tip={'Compara likes promedio según cuántas fotos tiene el álbum.\n\nCómo leerla: el bucket ganador te dice cuántas fotos subir. En general: 4-6 funciona para tutoriales, 10+ para storytelling detallado. Evita el bucket con peor promedio.'}>
           {albumPhotos.length ? (
-            <ResponsiveContainer width="100%" height={160}>
-              <ComposedChart data={albumPhotos}>
-                <XAxis dataKey="name" tick={{ fontSize: 9, fill: '#9ca3af' }} />
-                <YAxis tick={{ fontSize: 9, fill: '#6b7280' }} />
-                <Tooltip {...chartStyle} />
-                <Bar dataKey="avgLikes" name="likes prom." fill="#3b82f6" radius={[3, 3, 0, 0]} />
-              </ComposedChart>
-            </ResponsiveContainer>
+            <>
+              <ResponsiveContainer width="100%" height={160}>
+                <ComposedChart data={albumPhotos}>
+                  <XAxis dataKey="name" tick={{ fontSize: 9, fill: '#9ca3af' }} />
+                  <YAxis tick={{ fontSize: 9, fill: '#6b7280' }} />
+                  <Tooltip {...chartStyle} />
+                  <Bar dataKey="avgLikes" name="likes prom." fill="#3b82f6" radius={[3, 3, 0, 0]} />
+                </ComposedChart>
+              </ResponsiveContainer>
+              <AxisCaption x="Número de fotos del álbum" y="Likes promedio de los álbumes en ese rango" />
+            </>
           ) : <p className="text-xs text-gray-500">Sin álbumes en el filtro.</p>}
         </Card>
       </div>
@@ -370,6 +390,7 @@ export default function ReportView({ posts, title, followers, savedMode, onClose
                 </Bar>
               </ComposedChart>
             </ResponsiveContainer>
+            <AxisCaption x="Likes promedio de la categoría" y="Categoría asignada a los posts" />
             <p className="text-[10px] text-gray-500 mt-1">
               Línea azul = media global ({catReport.globalAvgLikes.toLocaleString()} likes).
             </p>
@@ -425,6 +446,7 @@ export default function ReportView({ posts, title, followers, savedMode, onClose
               <Scatter data={scatter} fill="#60a5fa" />
             </ScatterChart>
           </ResponsiveContainer>
+          <AxisCaption x="Likes del post" y="Comentarios del mismo post" />
           <p className="text-[11px] text-gray-500 mt-1">
             Cuadrantes: ↑↑ viral · comentarios↑/likes↓ controversial · likes↑/comentarios↓ sleeper
           </p>
