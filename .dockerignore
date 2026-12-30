@@ -1,0 +1,25 @@
+# Dependencies and generated frontend output
+**/node_modules
+frontend/dist
+**/*.tsbuildinfo
+
+# Local persistent data and databases
+data
+**/*.db
+
+# Secrets and environment files (keep examples)
+**/.env
+**/.env.*
+!**/.env.example
+
+# Python artifacts
+**/.venv
+**/__pycache__
+**/*.pyc
+**/.pytest_cache
+
+# VCS / IDE tooling
+.git
+.devin
+.windsurf
+skills-lock.json

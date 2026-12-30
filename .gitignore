@@ -1,0 +1,25 @@
+# Local data and databases
+data/
+*.db
+
+# Secrets and environment files
+.env
+.env.*
+!**/.env.example
+
+# Dependencies and build output
+node_modules/
+dist/
+*.tsbuildinfo
+
+# Python artifacts
+__pycache__/
+.venv/
+*.pyc
+.pytest_cache/
+
+# IDE/tooling artifacts
+.devin/
+.windsurf/
+skills-lock.json
+/package-lock.json
